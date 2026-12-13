@@ -1,0 +1,135 @@
+# Provider arguments and blocks this module deliberately does not expose.
+#
+# `just schema-coverage` (and CI) compares every resource in the module with the provider schema and
+# fails on any argument or block the module does not set, any deprecated or removed one it still
+# sets, and a missing timeouts block. A gap left on purpose is listed here with the reason, so the
+# decision is reviewed in the pull request. path is the resource type, then the argument or block,
+# with nested blocks separated by dots. An entry that no longer matches a gap fails the check too.
+#
+# Example:
+#
+# exclusions:
+#   - path: azurerm_virtual_network.subnet
+#     reason: >-
+#       Subnets are azurerm_subnet resources; setting the inline argument as well would make the two
+#       fight over the same subnets.
+
+exclusions:
+  # The application: an identity that signs in with a client secret and holds Azure roles, and
+  # nothing else. Left unset, each of these stays empty, and one added by hand shows as drift.
+  - path: azuread_application.api
+    reason: The onboarding identity exposes no API.
+  - path: azuread_application.app_role
+    reason: The onboarding identity exposes no API, so it has no app roles to assign.
+  - path: azuread_application.identifier_uris
+    reason: The onboarding identity exposes no API, so it needs no App ID URI.
+  - path: azuread_application.required_resource_access
+    reason: >-
+      The onboarding identity needs no API permission: its only access is the Azure roles the module
+      grants, and it reaches Azure Resource Manager without one.
+  - path: azuread_application.web
+    reason: Nobody signs in to the onboarding identity, so it has no web redirect URIs.
+  - path: azuread_application.public_client
+    reason: Nobody signs in to the onboarding identity, so it has no public client redirect URIs.
+  - path: azuread_application.single_page_application
+    reason: Nobody signs in to the onboarding identity, so it has no single-page application settings.
+  - path: azuread_application.optional_claims
+    reason: Optional claims shape tokens issued to the application as a resource; it is never one.
+  - path: azuread_application.group_membership_claims
+    reason: Group claims go in tokens for users who sign in to the application; none do.
+  - path: azuread_application.logo_image
+    reason: The logo is shown to people who sign in or consent; nobody does.
+  - path: azuread_application.marketing_url
+    reason: Shown to people who sign in or consent; nobody does.
+  - path: azuread_application.privacy_statement_url
+    reason: Shown to people who sign in or consent; nobody does.
+  - path: azuread_application.support_url
+    reason: Shown to people who sign in or consent; nobody does.
+  - path: azuread_application.terms_of_service_url
+    reason: Shown to people who sign in or consent; nobody does.
+  - path: azuread_application.feature_tags
+    reason: >-
+      Feature tags configure single sign-on and My Apps for an application people use; nobody signs in
+      to this one.
+  - path: azuread_application.tags
+    reason: >-
+      Entra copies application tags to the service principal, where they configure single sign-on and
+      My Apps behaviour this identity has no use for.
+  - path: azuread_application.template_id
+    reason: The application is registered from scratch, not from a gallery template.
+  - path: azuread_application.password
+    reason: >-
+      The secret is an azuread_application_password, so it rotates on its own schedule without
+      touching the application, and the provider allows only one inline password.
+
+  # The service principal: the single sign-on and My Apps settings of an enterprise application,
+  # which this identity is not.
+  - path: azuread_service_principal.alternative_names
+    reason: Alternative names identify managed identities by resource id; this is an application.
+  - path: azuread_service_principal.login_url
+    reason: Single sign-on start page; nobody signs in to the onboarding identity.
+  - path: azuread_service_principal.notification_email_addresses
+    reason: Warns of expiring SAML signing certificates, which this identity does not have.
+  - path: azuread_service_principal.preferred_single_sign_on_mode
+    reason: Nobody signs in to the onboarding identity, so it has no single sign-on mode.
+  - path: azuread_service_principal.saml_single_sign_on
+    reason: Nobody signs in to the onboarding identity, so it has no SAML settings.
+  - path: azuread_service_principal.feature_tags
+    reason: >-
+      Feature tags configure single sign-on and My Apps; nobody signs in, and app_role_assignment_required
+      keeps every user and app out.
+  - path: azuread_service_principal.features
+    reason: Deprecated in favour of feature_tags, which the module leaves unset for the same reason.
+  - path: azuread_service_principal.tags
+    reason: Tags configure single sign-on and My Apps behaviour this identity has no use for.
+
+  # The rotation clock: rotation is given in days, from the time the secret is made.
+  - path: time_rotating.rfc3339
+    reason: The base time is when the clock is made, which is when the secret is made.
+  - path: time_rotating.rotation_hours
+    reason: Rotation is set in days, by secret_rotation_days.
+  - path: time_rotating.rotation_minutes
+    reason: Rotation is set in days, by secret_rotation_days.
+  - path: time_rotating.rotation_months
+    reason: Rotation is set in days, by secret_rotation_days.
+  - path: time_rotating.rotation_years
+    reason: Rotation is set in days, by secret_rotation_days.
+  - path: time_rotating.rotation_rfc3339
+    reason: Rotation is set in days, by secret_rotation_days; secret_rotation_trigger rotates on demand.
+
+  # The client secret.
+  - path: azuread_application_password.end_date_relative
+    reason: >-
+      Deprecated. The end date is computed from the rotation's base time and secret_validity_days, so
+      it holds still from plan to plan.
+  - path: azuread_application_password.start_date
+    reason: The secret is valid from when it is made, which is the provider's default.
+
+  # The Key Vault secret.
+  - path: azurerm_key_vault_secret.value_wo
+    reason: >-
+      The client secret is in state already, kept there by azuread_application_password, so writing it
+      write-only would keep no copy out of state. Through value, Terraform follows each rotation, and
+      puts back a value changed in the vault by hand, without a version to bump.
+  - path: azurerm_key_vault_secret.value_wo_version
+    reason: Only used with value_wo, which the module does not use.
+
+  # The role assignments: one built-in role on one scope each, by role id.
+  - path: azurerm_role_assignment.condition
+    reason: >-
+      Each assignment is already as narrow as its scope allows: the onboarding role on a resource group,
+      private link scope or gateway, and Key Vault Secrets User on one secret.
+  - path: azurerm_role_assignment.condition_version
+    reason: Only used with condition, which the module does not set.
+  - path: azurerm_role_assignment.delegated_managed_identity_resource_id
+    reason: For Azure Lighthouse delegations across tenants; these assignments are in the tenant's own.
+  - path: azurerm_role_assignment.name
+    reason: The provider derives a stable name from the scope, principal and role.
+  - path: azurerm_role_assignment.role_definition_name
+    reason: >-
+      The roles are given by their built-in ids, which never change, in role_definition_id; the provider
+      takes one or the other.
+
+  # The resource provider registrations.
+  - path: azurerm_resource_provider_registration.feature
+    reason: Arc onboarding needs no preview feature, and changing one re-registers the provider.

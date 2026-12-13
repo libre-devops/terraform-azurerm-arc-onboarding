@@ -1,0 +1,15 @@
+# Secret scanning: gitleaks' default rules, plus the public values this code holds on purpose. Keep
+# each allowance narrow, so a real secret beside one is still caught.
+title = "terraform-azurerm-arc-onboarding"
+
+[extend]
+useDefault = true
+
+# The id of the built-in Key Vault Secrets User role, which the generic rule reads as a key because
+# its name has "secrets" in it. Built-in role ids are public and the same in every tenant
+# (https://learn.microsoft.com/azure/role-based-access-control/built-in-roles). Only this one id is
+# allowed, so any other value on the line is still caught.
+[[allowlists]]
+description = "The built-in Key Vault Secrets User role id"
+regexTarget = "match"
+regexes = ['''secrets_user_role_id\s*=\s*"4633458b-17de-408a-b874-0445c86b69e6"''']
